@@ -3,8 +3,8 @@
 #SBATCH --export=ALL
 #SBATCH --partition=long
 #SBATCH --cpus-per-task=6
-#SBATCH --array=4,8
-#SBATCH --mem=80G
+#SBATCH --array=1-3,5-7,9-14
+#SBATCH --mem=1G
 
 #list of tetraploid samples:
 #35,52,63,67,78,109,129,28,33,79,80,118,31,68,74,85,86,40,64,70,71,72,48,73,91,92,93,94,116,23,59,62,95,24,34,41,47,117,133,100,101,102,103
@@ -398,36 +398,6 @@ bcftools index $OUTDIR/${NAME}.flt2.vcf.gz
 #--remove-indels: keep indels? you can remove it from the csv later
 }
 
-function zip_vcf {
-
-INDIR=$1
-OUTDIR=$2
-NAME=$3
-
-#make a compressed and indexed version for bcftools view -r (region) later
-cp $OUTDIR/${NAME}.flt2.recode.vcf $OUTDIR/${NAME}.flt2.vcf
-bgzip $OUTDIR/${NAME}.flt2.recode.vcf
-tabix -p vcf $OUTDIR/${NAME}.flt2.recode.vcf.gz
-mv $OUTDIR/${NAME}.flt2.vcf $OUTDIR/${NAME}.flt2.recode.vcf
-}
-
-
-#STEP 4-2: FILTER SNPS FOR INDIVIDUAL SAMPLES (no need when using minDP instead of min-meanDP etc.)
-
-function filter_individual {
-
-INDIR=$1
-OUTDIR=$2
-NAME=$3
-
-
-
-# Prep: Filter SNPs using vcftools
-
-bcftools filter -e 'FORMAT/DP[*] < 5 || FORMAT/DP[*] > 30' $OUTDIR/${NAME}.flt2.recode.vcf -o $OUTDIR/${NAME}.flt3.recode.vcf
-
-}
-
 function extract_loci {
 
 VCF=$1
@@ -444,6 +414,97 @@ min_freq=$4
         -o $OUTDIR #output directory
 
 }
+#
+function extract_loci_by_chromosome {
+
+INDIR=$1
+OUTDIR=$2
+NAME=$3
+min_freq=$4
+REF=$5
+PREFIX=$6
+
+#GET CHROMOSOME NAME
+CHROM=$(cat $REF|grep '>' | sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 1 -d ' ') #use index to select chrome
+CHROM_NAME=$(echo $CHROM|cut -f 2 -d '|')
+echo "calling SNPs on $CHROM_NAME"
+
+#./calculate_snp.freq.py specifi_SNPs \
+./species_specific_allele.tetra.py specifi_SNPs \
+        -v $INDIR/${PREFIX}_${CHROM_NAME}.flt3.vcf.gz \
+        -n $NAME \
+        --min_freq $min_freq \
+        -o $OUTDIR/${PREFIX}_${CHROM_NAME}_ #output directory
+
+}
+
+#
+function extract_window_by_chromosome {
+
+DI_VCF=$1
+INDIR=$2
+OUTDIR=$3
+PREFIX=$4
+REF=$5
+
+#GET CHROMOSOME NAME
+CHROM=$(cat $REF|grep '>' | sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 1 -d ' ') #use index to select chrome
+CHROM_NAME=$(echo $CHROM|cut -f 2 -d '|')
+echo "calling SNPs on $CHROM_NAME"
+
+#GET VCF FOR TETRA
+VCF2=$INDIR/${PREFIX}_${CHROM_NAME}_hq_specific_allele_freq.csv
+
+#COMBINE HQ SPECIFIC SNPS
+cat $DI_VCF $VCF2|grep "${CHROM_NAME}"|cut -d ',' -f 1-6 > ${OUTDIR}/${PREFIX}_${CHROM_NAME}_combined_SNPs.csv
+
+#./calculate_snp.freq.py specifi_SNPs \
+./species_specific_allele.py extract_ssSNP_regions \
+        -n ${OUTDIR}/${PREFIX}_${CHROM_NAME}_combined_SNPs.csv \
+        -o ${OUTDIR}/${PREFIX}_${CHROM_NAME}_
+
+}
+#
+#MAKING CONSENSUS SEQUENCES FROM VCF
+
+function extract_consensus {
+
+VCF=$1
+REF=$2
+WINDOWS=$3
+OUTDIR=$4
+
+# 1. SET UP PARAMETERS
+GENE=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 1 -d ',')
+NAME=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 2 -d ',')
+START=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 3 -d ',')
+END=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 4 -d ',')
+REGION="ENA|${NAME}|${NAME}.1:${START}-${END}"
+
+# 2. EXTRACT REGION
+samtools faidx $REF "$REGION" > ${OUTDIR}/tmp.${GENE}_region_ref.fasta
+
+# 3. List all samples in the VCF
+SAMPLES=$(bcftools query -l $VCF)
+
+# 4. Generate consensus for each sample
+for SAMPLE in $SAMPLES; do
+    TMP=$(echo $SAMPLE|rev|cut -f 1 -d '/'|rev);SAMPLE_NAME=${TMP/.sorted.bam/}
+    echo "Processing $SAMPLE_NAME..."
+    
+    # Generate consensus for this sample
+    samtools faidx $REF $REGION | bcftools consensus $VCF -s $SAMPLE -I -o ${OUTDIR}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+          
+    # Add sample name to header
+    sed -i "1s/^>.*/>${SAMPLE_NAME}/" ${OUTDIR}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+done
+
+# 5. Combine all into one multi-FASTA
+cat ${OUTDIR}/tmp.${GENE}*.fasta > ${OUTDIR}/${GENE}.fasta
+
+rm ${OUTDIR}/tmp.${GENE}*
+}
+
 #
 
 function rename_contigs {
@@ -506,6 +567,7 @@ bamlist1=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_sc
 bamlist2=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/bamlist_PUS.txt
 bamlist_tri_tetra=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/TRI_bamlist_tetra.fofn
 exclude=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/exclude.txt
+diploid_specificSNPs=/mnt/shared/scratch/zchen/Barcoding_km/SNP_potamogeton/results//02_VCFs/TRI_hq_specific_allele_freq.csv #combined the diploid results for hq window finding
 min_freq=90
 NAME=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/sample_sp.csv
 
@@ -514,13 +576,16 @@ NAME=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_script
 
 #subdirectories
 WORKDIR=$SCRATCH/Barcoding_km/SNP_potamogeton/TETRA #
+DI_DIR=$SCRATCH/Barcoding_km/SNP_potamogeton/results
 RESULT0=$WORKDIR/00_subsampling
 RESULT1=$WORKDIR/01_sorted_bam #Skip the sam stage--> pipe to bam directly
 RESULT2=$WORKDIR/02_VCFs
 RESULT2_1=$WORKDIR/02_GATK_calls
-RESULT3=$WORKDIR/03_SNP_fasta
-RESULT4=$WORKDIR/04_IQTREE
-RESULT5=$WORKDIR/05_ASTRAL
+RESULT3=$WORKDIR/03_HQ_windows
+RESULT4=$WORKDIR/04_SNP_fasta
+RESULT5=$WORKDIR/05_IQTREE
+RESULT6=$WORKDIR/06_ASTRAL
+RESULT=$WORKDIR/0
 RESULT=$WORKDIR/0
 
 #USAGES
@@ -540,7 +605,7 @@ mkdir $RESULT5
 }
 
 setup_dir #WILL NOT OVERWRITE DIR, JUST LEAVE IT
-#SLURM_ARRAY_TASK_ID=1
+#
 
 #REFERENCE CURATION
 #./process_ref.py $REF $REF
@@ -609,7 +674,7 @@ SECONDS=0
 #snp_calling $bamlist_tri_tetra $RESULT2 $Ptri TRI_q10
 
 #let's use this one. the filters are really good
-freebayes_calling_2_pipe $bamlist_tri_tetra $RESULT2 $Ptri TRI_q10
+#freebayes_calling_2_pipe $bamlist_tri_tetra $RESULT2 $Ptri TRI_q10
 
 #gatk_SNP_calling $bamlist_tri_tetra $RESULT2_1 $Ptri TRI_q10
 display_run_time $SECONDS SNP_CALLING
@@ -617,21 +682,22 @@ display_run_time $SECONDS SNP_CALLING
 #===========================================================
 #STEP 4: EXTRACTING SPECIES SPECIFIC SNPS
 SECONDS=0
+#extract_loci_by_chromosome $RESULT2 $RESULT2 $NAME $min_freq $Ptri TRI_q10
 #extract_loci $RESULT2/PUS_q10.flt2.recode.vcf $RESULT2/PUS_ $NAME $min_freq
-#extract_loci $RESULT2/TRI_q10.flt3.truncated.vcf.gz $RESULT2/TRI_ $NAME $min_freq
 display_run_time $SECONDS species_specific_SNPs
 
 #STEP 5: FIND SNP ENRICHED REGIONS
-#./species_specific_allele.py extract_ssSNP_regions -n $RESULT2/TRI_hq_specific_allele_GT_freq.csv -o $RESULT2/TRI_
+#SLURM_ARRAY_TASK_ID=1
+extract_window_by_chromosome $diploid_specificSNPs $RESULT2 $RESULT3 TRI_q10 $Ptri
 #./species_specific_allele.py extract_ssSNP_regions -n $RESULT2/REP_hq_specific_allele_GT_freq.csv -o $RESULT2/REP_
 
 #STEP 4.2: CONVERT TO ZIP
 #zip_vcf $RESULT2 $RESULT2 PUS_q10
 #zip_vcf $RESULT2 $RESULT2 TRI_q10
 
-#STEP_4: convert VCF to fasta: SINGLE
-#./species_specific_allele.py vcf_to_fasta --csv $RESULT2/TRI_high_resolution_windows.csv -n $NAME -v $RESULT2/TRI_q10.flt2.recode.vcf.gz -o $RESULT3/TRI
-#./species_specific_allele.py vcf_to_fasta --csv $RESULT2/PUS_high_resolution_windows.csv -n $NAME -v $RESULT2/REP.flt2.recode.vcf.gz -o $RESULT3/REP
+#STEP_4: convert VCF to fasta: array
+extract_consensus $RESULT2/TRI_q10.flt3.vcf.gz $Ptri $RESULT2/TRI_high_resolution_windows.csv $RESULT3/TRI
+
 
 #STEP_6: IQTREE PER GENE:gene array: env=easy353 MEM=1G
 #iqtree_per_gene $RESULT3/TRI $RESULT4/TRI #0-54

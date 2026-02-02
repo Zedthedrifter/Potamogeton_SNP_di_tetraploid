@@ -286,7 +286,7 @@ min_freq=$4
 
 
 #./calculate_snp.freq.py specifi_SNPs \
-./species_specific_allele.py specifi_SNPs \
+./species_specific_allele.tetra.py specifi_SNPs \
         -v $VCF \
         -n $NAME \
         --min_freq $min_freq \
@@ -508,7 +508,7 @@ display_run_time $SECONDS SNP_FILTERING
 #===========================================================
 #STEP 4: EXTRACTING SPECIES SPECIFIC SNPS
 SECONDS=0
-#extract_loci $RESULT2/TRI_q10.flt3.vcf.gz $RESULT2/TRI_ $NAME $min_freq
+extract_loci $RESULT2/TRI_q10.flt3.vcf.gz $RESULT2/TRI_ $NAME $min_freq
 #extract_loci $RESULT2/PUS_q10.flt2.recode.vcf $RESULT2/PUS_ $NAME $min_freq
 display_run_time $SECONDS species_specific_SNPs
 
@@ -523,8 +523,8 @@ display_run_time $SECONDS species_specific_SNPs
 #STEP_4: convert VCF to fasta: SINGLE
 #./species_specific_allele.py vcf_to_fasta --csv $RESULT2/TRI_high_resolution_windows.csv -n $NAME -v $RESULT2/TRI_q10.flt2.recode.vcf.gz -o $RESULT3/TRI
 #./species_specific_allele.py vcf_to_fasta --csv $RESULT2/PUS_high_resolution_windows.csv -n $NAME -v $RESULT2/REP.flt2.recode.vcf.gz -o $RESULT3/REP
-#or array
-extract_consensus $RESULT2/TRI_q10.flt3.vcf.gz $Ptri $RESULT2/TRI_high_resolution_windows.csv $RESULT3/TRI
+#NEW METHOD IN ARRAY
+#extract_consensus $RESULT2/TRI_q10.flt3.vcf.gz $Ptri $RESULT2/TRI_high_resolution_windows.csv $RESULT3/TRI
 
 #STEP_6: IQTREE PER GENE:gene array: env=easy353 MEM=1G
 #iqtree_per_gene $RESULT3/TRI $RESULT4/TRI #0-54

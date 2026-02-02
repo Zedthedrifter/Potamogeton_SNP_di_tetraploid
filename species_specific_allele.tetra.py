@@ -38,7 +38,7 @@ def parse_single_record(l,samples,heading):
 #calcualte GT per species
 #NEED TO REMOVE SNP IF TOO MANY SAMPLES HAS ./.
 # A MEMORY EFFICIENT METHOD, READ AND PROCESS ONE LINE EACH TIME
-def species_specific_alleles(id_sp,sps,samples,snps,snps_info,min_freq,hqal,hqalgt,first):
+def species_specific_alleles(id_sp,sps,samples,snps,snps_info,min_freq,hqal,first):
   snp_al,snp_GT,sp_GT={},{},{}
   for sp in sps: #process each species
     gts=[snps[sample]['GT'] for sample,spp in id_sp.items() if sp == spp['species'] and sample in samples]
@@ -48,21 +48,23 @@ def species_specific_alleles(id_sp,sps,samples,snps,snps_info,min_freq,hqal,hqal
       alleles+=[int(i) for i in gt.split('/') if i != '.'] #remove the uncertain ones and collect all alleles
     #calculate allele frequency of the sample
     snp_al[sp]={al:round(alleles.count(al)/len(alleles)*100) for al in set(alleles)} #store the value
-    #calculate GT frequency
+    #calculate GT frequency#tbh i am not interested in GT
     gts=[snps[sample]['GT'] for sample,spp in id_sp.items() if sp == spp['species'] and sample in samples]
     snp_GT[sp]={gt:round(100*gts.count(gt)/len(gts),2) for gt in set(gts)} #the dictionary with all GT frequencies for all SNPs
-  tmp1={f"{species}_{al}": v.get(al,0) for species,v in snp_al.items() for al in [0,1]}
-  tmp2={f"{species}_{gt}": v.get(gt,0) for species,v in snp_GT.items() for gt in ['0/0','0/1','1/1']}
+  tmp1={f"{species}_{al}": v.get(al,0) for species,v in snp_al.items() for al in [0,1,2,3,4]}
+  #tmp2={f"{species}_{gt}": v.get(gt,0) for species,v in snp_GT.items() for gt in ['0/0','0/1','1/1']}
   #print(snp_GT[k])
   #filter for SNPs with HQ species specific allele
-  for al,typ in {0:'REF',1:'ALT'}.items(): #assume two alleles
+  ALs=f"{snps_info['REF']},{snps_info['ALT']}".split(',')
+  #for al,typ in {0:'REF',1:'ALT'}.items(): #assume two alleles
+  for al,typ in enumerate(ALs):
     freqs={sp:snp_al[sp].get(al,0) for sp in snp_al}
     present=[1 for f in freqs.values() if f > 0 ]
     if sum(present)==1 : #the allele is present in only one species
       ssallele,target={},[s for s,f in freqs.items() if f >0][0]
       if target not in ['S.myrsinites','S.purpurea']: #remove polyploid S.myrsinites and single sample purpurea (decoy)
         ssallele['target sp']=target
-        ssallele['target allele']=snps_info[typ]
+        ssallele['target allele']=typ
         ssallele['target freq%']=freqs[target]
         
         #second filter: if the allele is present in all samples of the species:
@@ -75,22 +77,26 @@ def species_specific_alleles(id_sp,sps,samples,snps,snps_info,min_freq,hqal,hqal
         #print(k,al, sum(freqs),high) #make the first dictionary for collecting values
         if presence_freq>=int(min_freq):
           first+=1
+          if len(ALs)>2:
+            print(snps_info)
+            print(ALs)
+            print(str(al),sp_GT[target])
           print(first,ssallele['target sp'],ssallele['target freq%'],ssallele['POS'],ssallele['#CHROM'])
           #print(tmp2)
           hqallele=ssallele #record if hq
-          hqalGT={**ssallele,**tmp2} #add GT freq info
+          #hqalGT={**ssallele,**tmp2} #add GT freq info
           
           #output results
           if first==1: #add heading once
             hqal.write(','.join(hqallele.keys()).replace(' ','_'))
             hqal.write('\n')
-            hqalgt.write(','.join(hqalGT.keys()).replace(' ','_'))
-            hqalgt.write('\n')
+            #hqalgt.write(','.join(hqalGT.keys()).replace(' ','_'))
+            #hqalgt.write('\n')
           #record the results
           hqal.write(','.join([str(v).replace(',',';') for v in hqallele.values()])) #make sure there's not comma to disrupt the csv format
           hqal.write('\n')
-          hqalgt.write(','.join([str(v).replace(',',';') for v in hqalGT.values()]))
-          hqalgt.write('\n')
+          #hqalgt.write(','.join([str(v).replace(',',';') for v in hqalGT.values()]))
+          #hqalgt.write('\n')
           continue #no need to check the other allele
       else:
         continue
@@ -212,75 +218,6 @@ def extract_snp_fa(gene,record,vcf,samples,heading,id_sp):
   print(f"PROCESSING {len(SNPs)} SNPs, contig length={count} in {len(contigs)} samples")
   return(contigs)
 
-#DONE WITH THE TRAINING DATASET######################################################################################################################################################################################
-#ONTO THE QUERY SET
-#EXTRACT GOOD SNPS
-def extract_SNPs(snps,snps_info,snp_out):
-  #reset the keys for extraction
-  print('number of SNPs before renaming keys',len(snps),len(snps_info))
-  snps={f"{v['#CHROM']}_{v['POS']}":snps[k] for k,v in snps_info.items()}
-  snps_info={f"{v['#CHROM']}_{v['POS']}":v for k,v in snps_info.items()}
-  print('number of SNPs after renaming keys',len(snps),len(snps_info))
-  #extract
-  print('number of species specific SNPs',len(snp_out)) 
-  snps={k:snps.get(f"{v['#CHROM']}_{v['POS']}",'NA') for k,v in snp_out.items()}
-  snps_info={k:snps_info.get(f"{v['#CHROM']}_{v['POS']}",'NA') for k,v in snp_out.items()}
-  print('number of SNPs after extraction',len(snps),len(snps_info))
-  return(snps,snps_info)
-
-#SHOW SAMPLE GT
-def specific_SNPs_GT(samples,snps,snps_info,snp_out,output):
-  GTs={}
-  for k,v in snp_out.items():
-    if snps_info[k]=='NA': #if the snp is not called in those samples
-      print(f'{k} not called in all samples: identical to reference')
-    else:
-      #print(snps_info[k],v)
-      if snps_info[k]['ALT']==v['ALT']:
-        GTs[k]={s:snps[k][s]['GT'] for s in samples}
-      else:
-        for s in snps[k]:
-          if snps[k][s]['GT']=='0/0':
-            GTs[k][s]='0/0'
-          else:
-            GTs[k]='novo'
-  df=pd.DataFrame.from_dict(GTs,orient='index') #turn to dataframe 
-  print(df)
-  df.to_csv(f'{output}/specific_SNP_sample_GT.csv', index=True)  
-  #convert GTs to list of alleles
-  allele_table={0:'REF',1:'ALT'}
-  alleles={snp:{} for snp in GTs}
-  for snp,v in GTs.items():
-    alleles[snp]={sample:[snps_info[snp][allele_table[int(i)]] for i in gt.split('/')] for sample,gt in v.items()}
-    alleles[snp]['target sp']=snp_out[snp]['target sp']
-    alleles[snp]['target allele']=snp_out[snp]['target allele']
-  df=pd.DataFrame.from_dict(alleles,orient='index') #turn to dataframe 
-  print(df)
-  df.to_csv(f'{output}/specific_SNP_sample_allele.csv', index=True)  
-  return(GTs,alleles)
-
-#TRANSLATE SAMPLE GT TO SPECIES
-def GT_to_species(alleles,snp_out,output):
-  species={}
-  for k,v in alleles.items():
-    species[k]={sample:snp_out[k]['target sp'] if snp_out[k]['target allele'] in al else 'NA' for sample,al in v.items()}
-    species[k]['target sp']=snp_out[k]['target sp']
-    species[k]['target allele']=snp_out[k]['target allele']
-  df=pd.DataFrame.from_dict(species,orient='index') #turn to dataframe 
-  print(df)
-  df.to_csv(f'{output}/specific_allele_sample_species.csv', index=True)  
-  return(species)
-
-def output_all_snp_fasta(snps,snps_info,snpsfa):
-  longer=max([len(snps_info['ALT']),len(snps_info['REF'])])
-  REF=snps_info['REF']+'-'*(longer-len(snps_info['REF']))
-  ALT=snps_info['ALT']+'-'*(longer-len(snps_info['ALT']))
-  print(REF,ALT)
-  for s in snpsfa:
-    if '1' in snps[s]['GT']:
-      snpsfa[s]+=ALT
-    else:
-      snpsfa[s]+=REF
 #
 ################################################################################################################################################################################
 #
@@ -290,7 +227,7 @@ def specifi_SNPs(vcf,names,min_freq,output):
   id_sp=parse_names(names) #sample names
   ssallele,hqallele,hqalGT={},{},{} #data collector
   hqal=open(f'{output}hq_specific_allele_freq.csv','w')
-  hqalgt=open(f'{output}hq_specific_allele_GT_freq.csv','w')
+  #hqalgt=open(f'{output}hq_specific_allele_GT_freq.csv','w')
   if vcf.endswith(".gz"):
   	opener = gzip.open
   else:
@@ -310,8 +247,7 @@ def specifi_SNPs(vcf,names,min_freq,output):
     else:
       if not i.startswith('#'): 
         snps,snps_info=parse_single_record(i,samples,heading) #parse one line
-        #put all snps into a fasta file
-        first=species_specific_alleles(id_sp,sps,samples,snps,snps_info,int(min_freq),hqal,hqalgt,first) #output all species specific snps
+        first=species_specific_alleles(id_sp,sps,samples,snps,snps_info,int(min_freq),hqal,first) #output all species specific snps
   print('Complete calling species specific SNPs from training dataset')
   
   #output all SNPs as fasta
@@ -329,7 +265,7 @@ def specifi_SNPs(vcf,names,min_freq,output):
 def parse_ssSNP_csv(csv):
   pos=sbp.check_output(f"cat {csv}|cut -d ',' -f 1,5,6",shell=True).decode().strip('\n').split('\n')
   pos_dict,keys={},['species','pos']
-  for l in pos[1:]: #23844
+  for l in pos: #23844
     l=l.split(',')
     chrm=l[1].split('|')[1]
     if chrm not in pos_dict:
@@ -351,7 +287,7 @@ def extract_ssSNP_regions(names,output):
       n+=1
       high_rsl_wds+=keep
   #find regions enriched with ss SNPs
-  high_rsl_wds={f"gene_{i}":v for i,v in enumerate(high_rsl_wds)} #add index for gene array later
+  high_rsl_wds={f"{v['chrm']}_{i}":v for i,v in enumerate(high_rsl_wds)} #add index for gene array later
   df=pd.DataFrame.from_dict(high_rsl_wds,orient='index')
   print(df)
   df.to_csv(f'{output}high_resolution_windows.csv', index=True) 
