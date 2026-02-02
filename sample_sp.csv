@@ -1,0 +1,115 @@
+index,species,label
+potamogeton_110,bad sample,P.berchtoldii_5
+potamogeton_111,bad sample,P.berchtoldii_6
+potamogeton_117,bad sample,P.perfoliatus_6
+potamogeton_134,bad sample,P.pusillus_2
+potamogeton_106,bad sample,P.pusillus_6
+potamogeton_112,bad sample,S.filiformis_4
+potamogeton_113,bad sample,S.filiformis_5
+potamogeton_126,bad sample,S.filiformis_x
+potamogeton_124,bad sample,Undetermined
+potamogeton_36,P.acutifolius,P.acutifolius_1
+potamogeton_42,P.acutifolius,P.acutifolius_2
+potamogeton_43,P.acutifolius,P.acutifolius_3
+potamogeton_65,P.acutifolius,P.acutifolius_4
+potamogeton_35,P.alpinus,P.alpinus_1
+potamogeton_52,P.alpinus,P.alpinus_2
+potamogeton_67,P.alpinus,P.alpinus_4
+potamogeton_100,P.alpinus,P.alpinus_5
+potamogeton_109,P.alpinus,P.alpinus_6
+potamogeton_129,P.alpinus,P.alpinus_7
+potamogeton_125,P.berchtoldi,P.berchtoldi_56
+potamogeton_22,P.berchtoldii,P.berchtoldii_1
+potamogeton_49,P.berchtoldii,P.berchtoldii_2
+potamogeton_55,P.berchtoldii,P.berchtoldii_3
+potamogeton_107,P.berchtoldii,P.berchtoldii_4
+potamogeton_114,P.berchtoldii,P.berchtoldii_7
+potamogeton_27,P.coloratus,P.coloratus_1
+potamogeton_39,P.coloratus,P.coloratus_2
+potamogeton_81,P.coloratus,P.coloratus_3
+potamogeton_119,P.coloratus,P.coloratus_4
+potamogeton_61,P.compressus,P.compressus_1
+potamogeton_82,P.compressus,P.compressus_2
+potamogeton_83,P.compressus,P.compressus_3
+potamogeton_105,P.compressus,P.compressus_4
+potamogeton_120,P.compressus,P.compressus_5
+potamogeton_28,P.crispus,P.crispus_1
+potamogeton_33,P.crispus,P.crispus_2
+potamogeton_85,P.crispus,P.crispus_3
+potamogeton_80,P.crispus,P.crispus_4
+potamogeton_118,P.crispus,P.crispus_5
+potamogeton_60,P.epihydrus,P.epihydrus_1
+potamogeton_128,P.epihydrus,P.epihydrus_2
+potamogeton_130,P.epihydrus,P.epihydrus_3
+potamogeton_50,P.friesii,P.friesii_1
+potamogeton_54,P.friesii,P.friesii_2
+potamogeton_58,P.friesii,P.friesii_3
+potamogeton_84,P.friesii,P.friesii_4
+potamogeton_31,P.gramineus,P.gramineus_1
+potamogeton_68,P.gramineus,P.gramineus_2
+potamogeton_74,P.gramineus,P.gramineus_3
+potamogeton_79,P.gramineus,P.gramineus_4
+potamogeton_86,P.gramineus,P.gramineus_5
+potamogeton_63,P.lucens,P. lucens_6
+potamogeton_40,P.lucens,P.lucens_1
+potamogeton_64,P.lucens,P.lucens_2
+potamogeton_70,P.lucens,P.lucens_3
+potamogeton_71,P.lucens,P.lucens_4
+potamogeton_72,P.lucens,P.lucens_5
+potamogeton_48,P.natans,P.natans_1
+potamogeton_73,P.natans,P.natans_2
+potamogeton_91,P.natans,P.natans_3
+potamogeton_92,P.natans,P.natans_4
+potamogeton_93,P.natans,P.natans_5
+potamogeton_94,P.natans,P.natans_6
+potamogeton_116,P.natans,P.natans_7
+potamogeton_23,P.nodosus,P.nodosus_1
+potamogeton_59,P.nodosus,P.nodosus_2
+potamogeton_62,P.nodosus,P.nodosus_3
+potamogeton_95,P.nodosus,P.nodosus_4
+potamogeton_21,P.obtusifolius,P.obtusifolius_1
+potamogeton_30,P.obtusifolius,P.obtusifolius_2
+potamogeton_56,P.obtusifolius,P.obtusifolius_3
+potamogeton_87,P.obtusifolius,P.obtusifolius_4
+potamogeton_96,P.obtusifolius,P.obtusifolius_5
+potamogeton_77,P.perfoliatus,bad sample
+potamogeton_24,P.perfoliatus,P.perfoliatus_1
+potamogeton_34,P.perfoliatus,P.perfoliatus_2
+potamogeton_41,P.perfoliatus,P.perfoliatus_3
+potamogeton_47,P.perfoliatus,P.perfoliatus_4
+potamogeton_133,P.perfoliatus,P.perfoliatus_7
+potamogeton_26,P.polygonifolius,P.polygonifolius_1
+potamogeton_97,P.polygonifolius,P.polygonifolius_2
+potamogeton_98,P.polygonifolius,P.polygonifolius_3
+potamogeton_99,P.polygonifolius,P.polygonifolius_4
+potamogeton_115,P.polygonifolius,P.polygonifolius_5
+potamogeton_78,P.praelongus,P.praelongus_1
+potamogeton_101,P.praelongus,P.praelongus_2
+potamogeton_102,P.praelongus,P.praelongus_3
+potamogeton_103,P.praelongus,P.praelongus_4
+potamogeton_44,P.pusillus,P.pusillus_1
+potamogeton_53,P.pusillus,P.pusillus_3
+potamogeton_57,P.pusillus,P.pusillus_4
+potamogeton_90,P.pusillus,P.pusillus_5
+potamogeton_25,P.rutilus,P.rutilus_1
+potamogeton_32,P.rutilus,P.rutilus_2
+potamogeton_76,P.rutilus,P.rutilus_3
+potamogeton_104,P.rutilus,P.rutilus_4
+potamogeton_108,P.rutilus,P.rutilus_5
+potamogeton_127,P.rutilus,P.rutilus_5
+potamogeton_131,P.rutilus,P.rutilus_6
+potamogeton_29,P.trichoides,P.trichoides_1
+potamogeton_37,P.trichoides,P.trichoides_2
+potamogeton_51,P.trichoides,P.trichoides_3
+potamogeton_69,P.trichoides,P.trichoides_4
+potamogeton_121,P.trichoides,P.trichoides_5
+potamogeton_66,S.filiformis,S.filiformis_1
+potamogeton_75,S.filiformis,S.filiformis_2
+potamogeton_89,S.filiformis,S.filiformis_3
+potamogeton_132,S.filiformis,S.filiformis_6
+potamogeton_38,S.pectinata,S.pectinata_1
+potamogeton_45,S.pectinata,S.pectinata_2
+potamogeton_88,S.pectinata,S.pectinata_3
+potamogeton_122,S.pectinata,S.pectinata_4
+potamogeton_123,S.pectinata,S.pectinata_5
+potamogeton_46,Zannichellia,Zannichellia_1
