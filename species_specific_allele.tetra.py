@@ -124,7 +124,7 @@ def slide_window_check(chrm,pos_dict,ws=1000,step=100):
   print(f'{chrm} \nstep size={step} \nfound {len(bin_dict)} 1kb windows with ss SNPs \nmax={max(stats)} species per window in {stats.count(max(stats))} windows')
   #select windows with maximum species counts
   #or use species number -2 or -1? should include more windows if necessary
-  selected={k:{sp:list(v.values()).count(sp) for sp in sps} for k,v in bin_dict.items() if len(set(v.values())) == max(stats)}
+  selected={k:{sp:list(v.values()).count(sp) for sp in sps} for k,v in bin_dict.items() if len(set(v.values())) >= min(max(stats),len(sps)-2)}
   for k,v in selected.items():
     print(k,v)
   print('######################################')
@@ -290,8 +290,8 @@ def extract_ssSNP_regions(names,output):
   high_rsl_wds={f"{v['chrm']}_{i}":v for i,v in enumerate(high_rsl_wds)} #add index for gene array later
   df=pd.DataFrame.from_dict(high_rsl_wds,orient='index')
   print(df)
-  df.to_csv(f'{output}high_resolution_windows.csv', index=True) 
-  print('Complete EXTRACTING REGION WITH SPECIES SPECIFIC SNPS')
+  df.to_csv(f'{output}_high_resolution_windows.csv', index=True) 
+  print(f'Complete EXTRACTING REGION WITH SPECIES SPECIFIC SNPS to {output}_high_resolution_windows.csv')
 
 #==========================================================
 #PARENT FUNCTION 3: convert vcf of selected region to fasta

@@ -1,4 +1,4 @@
-#!/home/zchen/apps/env/easy353_2/bin/python3
+#!/home/zchen/apps/env/easy353/bin/python3
 
 import subprocess as sbp
 import sys
@@ -22,8 +22,8 @@ func_list=[
 #filter out bad taxa and bad seq
 def remove_taxa(fasta,bad_smp):
   for seq in SeqIO.parse(fasta,'fasta'): #parse can only be used as iterator once. you forgot that
-    print(seq.id)
-    if seq.id in bad_smp:
+    #print(seq.id)
+    if seq.id.replace(' ','').replace('.','_') in bad_smp:
       print(seq.id)
   #the actual output
   seqs=SeqIO.parse(fasta,'fasta')
@@ -35,11 +35,9 @@ def remove_taxa(fasta,bad_smp):
 
 ##################################################
 def main(fasta):  
-  bad_smp=['P_pusillus_6','P_pusillus_2','P_alpinus_3','P_alpinus_5','P_crispus_3',
-           'P_gramineus_4','P_praelongus_1','P_perfoliatus_6','S_filiformis_4',
-           'S_filiformis_5','P_berchtoldii_5','P_berchtoldii_6','undetermined']
+  bad_smp=['P_pusillus_6','P_berchtoldii_5','P_berchtoldii_6','Undetermined','S_filiformis_4',
+           'S_filiformis_5','P_perfoliatus_6','S_filiformis_45','P_pusillus_2','P.lucens_6'] #'P_gramineus_4','P_lucens_1','P_lucens_2'
   remove_taxa(fasta,bad_smp)
-    
 
 ##################################################
 if __name__ == '__main__':

@@ -1,10 +1,10 @@
 #!/bin/bash
-#SBATCH --job-name="SNP by chrome"
+#SBATCH --job-name="IQTREE"
 #SBATCH --export=ALL
-#SBATCH --partition=long
+#SBATCH --partition=short
 #SBATCH --cpus-per-task=6
-#SBATCH --array=1-3,5-7,9-14
-#SBATCH --mem=1G
+#SBATCH --array=0
+#SBATCH --mem=14G
 
 #list of tetraploid samples:
 #35,52,63,67,78,109,129,28,33,79,80,118,31,68,74,85,86,40,64,70,71,72,48,73,91,92,93,94,116,23,59,62,95,24,34,41,47,117,133,100,101,102,103
@@ -318,7 +318,8 @@ freebayes -f $REF $(cat $bamlist) \
   | bcftools filter -i 'INFO/AC[1] >= 4' \
   | bcftools filter -i 'COUNT(FMT/DP<5) <= 2 && COUNT(FMT/GQ<20) <= 2 && COUNT(FMT/DP>40) <= 2 ' -Oz -o $OUTDIR/${NAME}_${CHROM_NAME}.flt3.vcf.gz
 
-
+bcftools index $OUTDIR/${NAME}_${CHROM_NAME}.flt3.vcf.gz #need index for consensus extraction
+ 
 #Allele frequency bounds - remove very rare/very common SNPs
 
 #Quality/Depth ratio - normalized quality score
@@ -459,9 +460,9 @@ VCF2=$INDIR/${PREFIX}_${CHROM_NAME}_hq_specific_allele_freq.csv
 cat $DI_VCF $VCF2|grep "${CHROM_NAME}"|cut -d ',' -f 1-6 > ${OUTDIR}/${PREFIX}_${CHROM_NAME}_combined_SNPs.csv
 
 #./calculate_snp.freq.py specifi_SNPs \
-./species_specific_allele.py extract_ssSNP_regions \
+./species_specific_allele.tetra.py extract_ssSNP_regions \
         -n ${OUTDIR}/${PREFIX}_${CHROM_NAME}_combined_SNPs.csv \
-        -o ${OUTDIR}/${PREFIX}_${CHROM_NAME}_
+        -o ${OUTDIR}/${PREFIX}_${CHROM_NAME}
 
 }
 #
@@ -473,47 +474,78 @@ VCF=$1
 REF=$2
 WINDOWS=$3
 OUTDIR=$4
+TETRA_INDIR=$5
+PREFIX=$6
+REF_SP=$7
 
 # 1. SET UP PARAMETERS
 GENE=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 1 -d ',')
-NAME=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 2 -d ',')
+NAME=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 2 -d ',') #THE CHROMOSOME
 START=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 3 -d ',')
 END=$(cat $WINDOWS|sed -n "${SLURM_ARRAY_TASK_ID}p"|cut -f 4 -d ',')
 REGION="ENA|${NAME}|${NAME}.1:${START}-${END}"
 
-# 2. EXTRACT REGION
-samtools faidx $REF "$REGION" > ${OUTDIR}/tmp.${GENE}_region_ref.fasta
+# 2. EXTRACT REGION from reference
+samtools faidx $REF "$REGION" > ${OUTDIR}/${GENE}.fasta
+# Add sample name to header
+sed -i "1s/^>.*/>${REF_SP}_${NAME}_${START}_${END}/" ${OUTDIR}/${GENE}.fasta
 
-# 3. List all samples in the VCF
+# 3. List all DIPLOID samples in the VCF#need to split this into two steps: diploids and tetraploids, then combine results
+mkdir ${OUTDIR}/${GENE} #a temporary directory so the files won't mix and interfere with each other
 SAMPLES=$(bcftools query -l $VCF)
 
-# 4. Generate consensus for each sample
+# 4. Generate consensus for each DIPLOID sample
 for SAMPLE in $SAMPLES; do
-    TMP=$(echo $SAMPLE|rev|cut -f 1 -d '/'|rev);SAMPLE_NAME=${TMP/.sorted.bam/}
+    TMP=$(echo $SAMPLE|rev|cut -f 1 -d '/'|rev);SAMPLE_NAME=${TMP/.sorted.bam/} #get the last field and remove .sort.bam
     echo "Processing $SAMPLE_NAME..."
     
     # Generate consensus for this sample
-    samtools faidx $REF $REGION | bcftools consensus $VCF -s $SAMPLE -I -o ${OUTDIR}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+    samtools faidx $REF $REGION | bcftools consensus $VCF -s $SAMPLE -I -o ${OUTDIR}/${GENE}/tmp.${GENE}.${SAMPLE_NAME}.fasta
           
     # Add sample name to header
-    sed -i "1s/^>.*/>${SAMPLE_NAME}/" ${OUTDIR}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+    sed -i "1s/^>.*/>${SAMPLE_NAME}/" ${OUTDIR}/${GENE}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+done
+
+# 3.1: LIST ALL TETRA PLOID SAMPLES
+
+TETRA_VCF=$TETRA_INDIR/${PREFIX}_${NAME}.flt3.vcf.gz
+SAMPLES=$(bcftools query -l $TETRA_VCF) #TATRAPLOID SAMPLE LIST
+
+# 4.1: Generate consensus for each TETRAPLOID sample
+for SAMPLE in $SAMPLES; do
+    TMP=$(echo $SAMPLE|rev|cut -f 1 -d '/'|rev);SAMPLE_NAME=${TMP/.sorted.bam/} #get the last field and remove .sort.bam
+    echo "Processing $SAMPLE_NAME..."
+    
+    # Generate consensus for this sample
+    samtools faidx $REF $REGION | bcftools consensus $TETRA_VCF -s $SAMPLE -I -o ${OUTDIR}/${GENE}/tmp.${GENE}.${SAMPLE_NAME}.fasta
+          
+    # Add sample name to header
+    sed -i "1s/^>.*/>${SAMPLE_NAME}/" ${OUTDIR}/${GENE}/tmp.${GENE}.${SAMPLE_NAME}.fasta
 done
 
 # 5. Combine all into one multi-FASTA
-cat ${OUTDIR}/tmp.${GENE}*.fasta > ${OUTDIR}/${GENE}.fasta
+cat ${OUTDIR}/${GENE}/tmp.${GENE}.*.fasta >> ${OUTDIR}/${GENE}.fasta
 
-rm ${OUTDIR}/tmp.${GENE}*
+rm -rf ${OUTDIR}/${GENE}
 }
 
 #
 
-function rename_contigs {
+function easy353_mafft {
 
 INDIR=$1
 OUTDIR=$2
 CSV=$3
 
-./rename_files.py rename_contig -i $INDIR --infile gene_${SLURM_ARRAY_TASK_ID}.fasta --fcsv $CSV -o $OUTDIR
+FASTA=$(ls $INDIR/*fasta|sed -n "${SLURM_ARRAY_TASK_ID}p"|rev|cut -f 1 -d '/'|rev)
+GENE=${FASTA/.fasta/}
+#RENAME AND GET A COPY
+./rename_files.py rename_contig -i $INDIR --infile $FASTA --fcsv $CSV -o $OUTDIR
+mv $OUTDIR/$FASTA $OUTDIR/tmp.$FASTA
+mafft --maxiterate 10000 $OUTDIR/tmp.$FASTA > $OUTDIR/$FASTA
+rm -f $OUTDIR/tmp.$FASTA
+#remove any space that might cause trouble later
+sed -i 's/ //g' $OUTDIR/$FASTA
 }
 
 function iqtree_per_gene {
@@ -521,15 +553,19 @@ function iqtree_per_gene {
 INDIR=$1
 OUTDIR=$2
 
-mkdir $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}
-cp $INDIR/gene_${SLURM_ARRAY_TASK_ID}.fasta $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}
-#remove bad taxa (sample is bad) 'repens' and other all gap contigs
-./remove_taxa.py $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}/gene_${SLURM_ARRAY_TASK_ID}.fasta #in this case 'repens' does not exist, just remove all gap is good enough 
-#remove the outliers from an alignment
-./remove_highlyhetero.py $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}/gene_${SLURM_ARRAY_TASK_ID}.fasta $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}/gene_${SLURM_ARRAY_TASK_ID}.fasta -t 0.4 -m majority 
-iqtree -s $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}/gene_${SLURM_ARRAY_TASK_ID}.fasta -bb 1000 -redo -safe
-mv $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}/gene_${SLURM_ARRAY_TASK_ID}*treefile $OUTDIR
-rm -rf $OUTDIR/gene_${SLURM_ARRAY_TASK_ID}
+FASTA=$(ls $INDIR/*fasta|sed -n "${SLURM_ARRAY_TASK_ID}p"|rev|cut -f 1 -d '/'|rev)
+GENE=${FASTA/.fasta/}
+
+mkdir $OUTDIR/$GENE
+cp $INDIR/$FASTA $OUTDIR/$GENE
+sed -i 's/>P\.trichoides_OZ[0-9]*_[0-9]*_[0-9]*/>P_trichoides_ref/' $OUTDIR/$GENE/$FASTA #rename the referenece in the treefile
+#remove bad taxa (sample is bad) and all gap contigs
+./remove_taxa.py $OUTDIR/$GENE/$FASTA #'P_pusillus_6','P_berchtoldii_5','P_berchtoldii_6','Undetermined','S_filiformis_4','S_filiformis_5','P_perfoliatus_6','S_filiformis_45','P_pusillus_2'
+iqtree -s $OUTDIR/$GENE/$FASTA -bb 1000 -redo -safe
+mv $OUTDIR/$GENE/*treefile $OUTDIR
+rm -rf $OUTDIR/$GENE
+
+
 }
 
 function run_astral {
@@ -539,9 +575,24 @@ OUTDIR=$2
 cvg=$3 #can resolve >= xx phylogeny
 
 echo 'running astral'
+rm -f $OUTDIR/rsl_${cvg}genes.in.treefile
 ./count_mono.py gene_select -i $INDIR -o $OUTDIR --cvg $cvg
 #create astral phylogeny with selected genes
 java -jar $astral -i $OUTDIR/rsl_${cvg}genes.in.treefile -o $OUTDIR/rsl_${cvg}genes.out.treefile 2>out.log
+
+}
+
+function run_astral_all_genes {
+
+INDIR=$1
+OUTDIR=$2
+NAME=$3
+
+echo 'running astral with all genes'
+cat $INDIR/*treefile > $OUTDIR/$NAME.in.treefile
+#create astral phylogeny with selected genes
+java -jar $astral -i $OUTDIR/$NAME.in.treefile -o $OUTDIR/$NAME.out.treefile 2>out.log
+echo -e '\n\n\nDONE running astral with all genes\n\n\n'
 
 }
 
@@ -568,6 +619,7 @@ bamlist2=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_sc
 bamlist_tri_tetra=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/TRI_bamlist_tetra.fofn
 exclude=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/exclude.txt
 diploid_specificSNPs=/mnt/shared/scratch/zchen/Barcoding_km/SNP_potamogeton/results//02_VCFs/TRI_hq_specific_allele_freq.csv #combined the diploid results for hq window finding
+DI_vcf=/mnt/shared/scratch/zchen/Barcoding_km/SNP_potamogeton/results/02_VCFs/TRI_q10.flt3.vcf.gz
 min_freq=90
 NAME=/mnt/shared/projects/rbge/zedchen/barcoding/potamogeton_20250714/SNP_scripts/sample_sp.csv
 
@@ -583,9 +635,9 @@ RESULT2=$WORKDIR/02_VCFs
 RESULT2_1=$WORKDIR/02_GATK_calls
 RESULT3=$WORKDIR/03_HQ_windows
 RESULT4=$WORKDIR/04_SNP_fasta
-RESULT5=$WORKDIR/05_IQTREE
-RESULT6=$WORKDIR/06_ASTRAL
-RESULT=$WORKDIR/0
+RESULT5=$WORKDIR/05_aligned_fasta
+RESULT6=$WORKDIR/06_IQTREE
+RESULT7=$WORKDIR/07_ASTRAL
 RESULT=$WORKDIR/0
 
 #USAGES
@@ -602,6 +654,8 @@ mkdir $RESULT2_1
 mkdir $RESULT3
 mkdir $RESULT4
 mkdir $RESULT5
+mkdir $RESULT6
+mkdir $RESULT7
 }
 
 setup_dir #WILL NOT OVERWRITE DIR, JUST LEAVE IT
@@ -671,12 +725,9 @@ echo "CALLING SNPs"
 
 #TRI
 SECONDS=0
-#snp_calling $bamlist_tri_tetra $RESULT2 $Ptri TRI_q10
 
 #let's use this one. the filters are really good
 #freebayes_calling_2_pipe $bamlist_tri_tetra $RESULT2 $Ptri TRI_q10
-
-#gatk_SNP_calling $bamlist_tri_tetra $RESULT2_1 $Ptri TRI_q10
 display_run_time $SECONDS SNP_CALLING
 
 #===========================================================
@@ -684,39 +735,51 @@ display_run_time $SECONDS SNP_CALLING
 SECONDS=0
 #extract_loci_by_chromosome $RESULT2 $RESULT2 $NAME $min_freq $Ptri TRI_q10
 #extract_loci $RESULT2/PUS_q10.flt2.recode.vcf $RESULT2/PUS_ $NAME $min_freq
-display_run_time $SECONDS species_specific_SNPs
+#display_run_time $SECONDS species_specific_SNPs
 
-#STEP 5: FIND SNP ENRICHED REGIONS
-#SLURM_ARRAY_TASK_ID=1
-extract_window_by_chromosome $diploid_specificSNPs $RESULT2 $RESULT3 TRI_q10 $Ptri
-#./species_specific_allele.py extract_ssSNP_regions -n $RESULT2/REP_hq_specific_allele_GT_freq.csv -o $RESULT2/REP_
+#STEP 5: FIND SNP ENRICHED REGIONS: combine diploid and tetraploid
+#extract_window_by_chromosome $diploid_specificSNPs $RESULT2 $RESULT3 TRI_q10 $Ptri
 
-#STEP 4.2: CONVERT TO ZIP
-#zip_vcf $RESULT2 $RESULT2 PUS_q10
-#zip_vcf $RESULT2 $RESULT2 TRI_q10
+#COMBINE ALL CSV
+function combine_wd {
 
-#STEP_4: convert VCF to fasta: array
-extract_consensus $RESULT2/TRI_q10.flt3.vcf.gz $Ptri $RESULT2/TRI_high_resolution_windows.csv $RESULT3/TRI
+rm TRI_q10_combined_high_resolution_windows.csv
+for f in $(ls $RESULT3/*high_resolution_windows.csv); do 
+tail -n +2 $f >> $RESULT3/TRI_q10_combined_high_resolution_windows.csv; done
 
+}
 
-#STEP_6: IQTREE PER GENE:gene array: env=easy353 MEM=1G
-#iqtree_per_gene $RESULT3/TRI $RESULT4/TRI #0-54
-#iqtree_per_gene $RESULT3/REP $RESULT4/REP #0-71
+#combine_wd
+
+#STEP_6: convert VCF to fasta: array 1-1216
+#extract_consensus $DI_vcf $Ptri $RESULT3/TRI_q10_combined_high_resolution_windows.csv $RESULT4 $RESULT2 TRI_q10 P.trichoides
+
+#STEP 7: COPY, RENAME, ALIGNMENT, IQTREE, env=easy353 , array: 1-1216
+#easy353_mafft $RESULT4 $RESULT5 $CSV #MEM >=2G
+#SLURM_ARRAY_TASK_ID=2
+#iqtree_per_gene $RESULT5 $RESULT6 #MEM=4G
+
 
 #STEP_7: ASTRAL TREE: Run as single
+
+echo "PICK REGIONS WITH THE HIGHEST RESOLVING POWER"
+cp $SAMPLE_SP_CSV $OUTDIR/sample_names.csv
+#./count_mono.py process_treefiles -i $RESULT6 -o $RESULT7
+
 function RUN_ASTRAL {
 
 INDIR=$1
 OUTDIR=$2
+SAMPLE_SP_CSV=$3
 
-./count_mono.py process_treefiles -i $INDIR -o $OUTDIR
-run_astral_all_genes $INDIR $OUTDIR SNPs_all_genes
+echo "RUNNING ASTRAL ANALYSIS"
+
 run_astral $INDIR $OUTDIR 1 #get at least 1 genes for each mono taxa
 run_astral $INDIR $OUTDIR 2 #get at least 2 genes for each mono taxa
+run_astral_all_genes $INDIR $OUTDIR SNPs_all_genes
 }
 
-#RUN_ASTRAL $RESULT4/TRI $RESULT5/TRI
-#RUN_ASTRAL $RESULT4/PUS $RESULT5/PUS
+RUN_ASTRAL $RESULT6 $RESULT7 $NAME
  
 }
 

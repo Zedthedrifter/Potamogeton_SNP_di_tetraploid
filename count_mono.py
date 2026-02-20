@@ -24,10 +24,20 @@ func_list=[
 ]
 
 #check each taxa
+#check each taxa
 def is_monophyletic(tree, prefix):
   target_tips = [tip.name for tip in tree.get_terminals() if tip.name.startswith(prefix)]
   if not target_tips:
     return False
+  # Root the tree with an outgroup (first non-target tip)
+  all_tips = [tip.name for tip in tree.get_terminals()]
+  outgroup = [tip for tip in all_tips if not tip.startswith(prefix)][0] if any(not tip.startswith(prefix) for tip in all_tips) else None
+    
+  if outgroup:
+    try:
+      tree.root_with_outgroup(outgroup)
+    except:
+      pass  # If rooting fails, continue with unrooted tree
     # Find the MRCA of these tips
   try:
     mrca = tree.common_ancestor(target_tips)
@@ -46,7 +56,9 @@ def process_tree(treefile,mono_dict):
     return 0
   gene=treefile.split('/')[-1].replace('.fasta.treefile','')
   tip_names = [tip.name for tip in tree.get_terminals() if tip.name]
-  pres=set([''.join([i for i in name if i not in ['0','1','2','3','4','5','6','7','8','9']]) for name in tip_names])
+  #pres=set([''.join([i for i in name if i not in ['0','1','2','3','4','5','6','7','8','9','OZ','ref']]) for name in tip_names])
+  pres=set(['_'.join(name.split('_')[:2]) for name in tip_names])
+  #print(pres)
   for prefix in pres:
     if is_monophyletic(tree, prefix):
       mono_dict[gene][prefix]=1
@@ -61,10 +73,11 @@ def process_treefiles(indir,outdir):
     process_tree(treefile,mono_dict) #add value to key
   df=pd.DataFrame.from_dict(mono_dict, orient='index')
   df=df.fillna(0)
-  df.to_csv(f'{outdir}/gene_resolution.csv', index=True) 
+  df = df[sorted(df.columns)]
+  df.to_csv(f'{outdir}gene_resolution.csv', index=True) 
   print(df)
 
-#summary the power to resolve monophyletic group from each gene
+#summarize the power to resolve monophyletic group from each gene
 def gene_summary(indir,outdir):
   df=pd.read_csv(f'{outdir}/gene_resolution.csv',index_col=0)
   names=pd.read_csv(f'{outdir}/sample_names.csv',index_col=0,encoding="latin-1") #avoid UnicodeDecodeError: 'utf-8' codec can't decode byte 0xa0 in position 1607: invalid start byte
@@ -120,7 +133,7 @@ def gene_select(indir,outdir,cvg):
   print(genes)
   #step 4: collect treefiles for the genes
   try:
-    sbp.call(f"rm {outdir}/rsl_{cvg}_genes.treefile",shell=True)
+    sbp.call(f"rm {outdir}/rsl_{cvg}_genes.treefile",shell=True) #remove the old files if there's any
   except:
     print(f"no old compiled treefile to be removed")
   for gene in genes:  
